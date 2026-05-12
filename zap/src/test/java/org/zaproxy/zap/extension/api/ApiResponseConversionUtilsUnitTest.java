@@ -1,0 +1,93 @@
+package org.zaproxy.zap.extension.api;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.is;
+import static org.mockito.BDDMockito.given;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.parosproxy.paros.network.HttpMessage;
+import org.parosproxy.paros.network.HttpRequestHeader;
+import org.parosproxy.paros.network.HttpResponseHeader;
+import org.zaproxy.zap.network.HttpRequestBody;
+import org.zaproxy.zap.network.HttpResponseBody;
+
+@ExtendWith(MockitoExtension.class)
+class ApiResponseConversionUtilsUnitTest {
+
+    @Mock HttpMessage message;
+
+    @Mock HttpRequestHeader requestHeader;
+
+    @Mock HttpRequestBody requestBody;
+
+    @Mock HttpResponseHeader responseHeader;
+
+    @Mock HttpResponseBody responseBody;
+
+    @BeforeEach
+    void prepareMessage() {
+        given(message.getRequestHeader()).willReturn(requestHeader);
+        given(message.getRequestBody()).willReturn(requestBody);
+        given(message.getResponseHeader()).willReturn(responseHeader);
+        given(message.getResponseBody()).willReturn(responseBody);
+    }
+
+    @Test
+    void nameOfApiResponseShouldBeConstant() {
+        ApiResponseSet<String> response = ApiResponseConversionUtils.httpMessageToSet(0, message);
+
+        assertThat(response.getName(), is("message"));
+    }
+
+    @Test
+    void historyIdShouldBecomeIdOfApiResponse() {
+        ApiResponseSet<String> response = ApiResponseConversionUtils.httpMessageToSet(42, message);
+
+        assertThat(response.getValues(), hasEntry("id", "42"));
+    }
+
+    @Test
+    void shouldHaveUndefinedHistoryTypeByDefault() {
+
+        ApiResponseSet<String> response = ApiResponseConversionUtils.httpMessageToSet(0, message);
+
+        assertThat(response.getValues(), hasEntry("type", "-1"));
+    }
+
+    @Test
+    void shouldIncludeHistoryTypeInApiResponse() {
+
+        int historyType = 2;
+
+        ApiResponseSet<String> response =
+                ApiResponseConversionUtils.httpMessageToSet(0, historyType, message);
+
+        assertThat(response.getValues(), hasEntry("type", (Object) "2"));
+    }
+
+    @Test
+    void propertiesFromGivenHttpMessageShouldReflectInApiResponse() {
+        given(message.getCookieParamsAsString()).willReturn("testCookieParams");
+        given(message.getNote()).willReturn("testNote");
+        given(requestHeader.toString()).willReturn("testRequestHeader");
+        given(requestBody.toString()).willReturn("testRequestBody");
+        given(responseHeader.toString()).willReturn("testResponseHeader");
+        given(message.getTimeSentMillis()).willReturn(1010101010101L);
+        given(message.getTimeElapsedMillis()).willReturn(200);
+
+        ApiResponseSet<String> response = ApiResponseConversionUtils.httpMessageToSet(0, message);
+
+        assertThat(response.getValues(), hasEntry("cookieParams", "testCookieParams"));
+        assertThat(response.getValues(), hasEntry("note", "testNote"));
+        assertThat(response.getValues(), hasEntry("requestHeader", requestHeader.toString()));
+        assertThat(response.getValues(), hasEntry("requestBody", requestBody.toString()));
+        assertThat(response.getValues(), hasEntry("responseHeader", responseHeader.toString()));
+        assertThat(response.getValues(), hasEntry("timestamp", "1010101010101"));
+        assertThat(response.getValues(), hasEntry("rtt", "200"));
+    }
+}
